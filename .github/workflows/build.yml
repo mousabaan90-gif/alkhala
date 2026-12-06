@@ -27,19 +27,27 @@ jobs:
           sed -i 's|<string name="app_name">.*</string>|<string name="app_name">الخلاء</string>|; s|<string name="title_activity_main">.*</string>|<string name="title_activity_main">الخلاء</string>|' android/app/src/main/res/values/strings.xml
           sed -i 's|</manifest>|<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/></manifest>|' android/app/src/main/AndroidManifest.xml
       - name: App icon
-        continue-on-error: true
         run: |
-          ICON=$(ls icon* | head -1)
-          convert "$ICON" -resize 512x512^ -gravity center -extent 512x512 /tmp/ic.png
-          RES=android/app/src/main/res
-          rm -rf $RES/mipmap-anydpi-v26
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            n=${d%%:*}; s=${d##*:}
-            mkdir -p $RES/mipmap-$n
-            for f in ic_launcher ic_launcher_round ic_launcher_foreground; do
-              convert /tmp/ic.png -resize ${s}x${s} $RES/mipmap-$n/$f.png
-            done
-          done
+          pip install pillow
+          python3 - <<'PY'
+          import glob, os, shutil
+          from PIL import Image
+          files = sorted(glob.glob('myicon*')) or sorted(glob.glob('icon*'))
+          print('icon file:', files)
+          im = Image.open(files[0]).convert('RGBA')
+          w, h = im.size
+          s = min(w, h)
+          x, y = (w - s) // 2, (h - s) // 2
+          im = im.crop((x, y, x + s, y + s))
+          res = 'android/app/src/main/res'
+          shutil.rmtree(res + '/mipmap-anydpi-v26', ignore_errors=True)
+          for n, sz in dict(mdpi=48, hdpi=72, xhdpi=96, xxhdpi=144, xxxhdpi=192).items():
+              d = res + '/mipmap-' + n
+              os.makedirs(d, exist_ok=True)
+              r = im.resize((sz, sz), Image.LANCZOS)
+              for nm in ('ic_launcher', 'ic_launcher_round', 'ic_launcher_foreground'):
+                  r.save(d + '/' + nm + '.png')
+          PY
       - name: Build APK
         run: |
           npx cap sync android
