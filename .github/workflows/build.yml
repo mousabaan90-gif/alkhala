@@ -17,7 +17,7 @@ jobs:
       - name: Create project
         run: |
           mkdir www
-          cp "$(ls index.html* | head -1)" www/index.html
+          cp "$(ls myapp* 2>/dev/null | head -1 | grep . || ls index.html* | head -1)" www/index.html
           BG=$(ls bg* 2>/dev/null | head -1)
           if [ -n "$BG" ]; then convert "$BG" -resize 1600x -quality 75 www/bg.jpg || cp "$BG" www/bg.jpg; fi
           npm init -y
