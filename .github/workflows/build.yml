@@ -1,5 +1,5 @@
 name: Build APK
-on: workflow_dispatch
+on: [push, workflow_dispatch]
 permissions:
   contents: write
 jobs:
@@ -30,11 +30,16 @@ jobs:
         continue-on-error: true
         run: |
           ICON=$(ls icon* | head -1)
-          mkdir assets
-          convert "$ICON" -resize 1024x1024^ -gravity center -extent 1024x1024 assets/icon-only.png || cp "$ICON" assets/icon-only.png
-          convert assets/icon-only.png -resize 680x680 -background '#0d2a22' -gravity center -extent 1024x1024 assets/icon-foreground.png || cp assets/icon-only.png assets/icon-foreground.png
-          npm i @capacitor/assets
-          npx capacitor-assets generate --android --iconBackgroundColor '#0d2a22' --iconBackgroundColorDark '#0d2a22'
+          convert "$ICON" -resize 512x512^ -gravity center -extent 512x512 /tmp/ic.png
+          RES=android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            n=${d%%:*}; s=${d##*:}
+            mkdir -p $RES/mipmap-$n
+            for f in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              convert /tmp/ic.png -resize ${s}x${s} $RES/mipmap-$n/$f.png
+            done
+          done
       - name: Build APK
         run: |
           npx cap sync android
